@@ -1,62 +1,87 @@
-name: Update site
+name: Deploy to xmit
+
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify public routing without uploading
+        type: boolean
+        default: true
   schedule:
-    - cron: "17 6,16 * * *" # 06:17 and 16:17 UTC; off the hour, :00 runs get delayed for hours
+    - cron: "17 6,16 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: update-site-main
+  group: deploy-xmit
   cancel-in-progress: false
 
 jobs:
-  DeploySite:
+  deploy:
+    if: github.ref == 'refs/heads/main' && !inputs.verify_only
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SITE_URL: https://input.relcfp.com
+      XMIT_TEAM: ${{ vars.XMIT_TEAM }}
     steps:
-      - name: Trigger Netlify deploy
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Build production site
         env:
-          NETLIFY_DEPLOY_HOOK_URL: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
+          URL: ${{ env.SITE_URL }}
+          ELEVENTY_ENV: production
+        run: npm run build
+      - name: Prepare and verify upload
         run: |
-          set -euo pipefail
-          if [ -z "${NETLIFY_DEPLOY_HOOK_URL:-}" ]; then
-            echo "::error::Missing NETLIFY_DEPLOY_HOOK_URL secret."
-            exit 1
+          test -s _site/index.html
+          printf '%s\n' "$GITHUB_SHA" > _site/xmit-release.txt
+          grep -Fq "$SITE_URL" _site/index.html
+          rm -f _site/{CNAME,_headers,_redirects}
+          test -s _site/404.html
+          cp .github/xmit.toml _site/xmit.toml
+          python3 -c 'import tomllib; tomllib.load(open("_site/xmit.toml", "rb"))'
+      - name: Deploy verified output
+        env:
+          XMIT_KEY: ${{ secrets.XMIT_KEY }}
+        run: |
+          if [[ -z "$XMIT_TEAM" ]]; then
+            echo "::notice::Build only. Set XMIT_TEAM and XMIT_KEY to enable deployment."
+            exit 0
           fi
-
-          echo "Triggering Netlify deploy for input.relcfp.com..."
-          http_code="$(curl --silent --show-error --location \
-            --output /tmp/netlify-deploy-response.txt \
-            --write-out "%{http_code}" \
-            --request POST \
-            --header "Content-Type: application/json" \
-            --data '{}' \
-            "${NETLIFY_DEPLOY_HOOK_URL}")"
-
-          echo "Netlify deploy hook responded with HTTP ${http_code}."
-          if [ "${http_code}" -lt 200 ] || [ "${http_code}" -ge 300 ]; then
-            echo "::error::Netlify deploy hook failed with HTTP ${http_code}."
-            if [ -s /tmp/netlify-deploy-response.txt ]; then
-              echo "Response body:"
-              cat /tmp/netlify-deploy-response.txt
+          [[ "$XMIT_TEAM" =~ ^[0-9]+$ ]] || { echo "::error::Invalid XMIT_TEAM"; exit 1; }
+          test -n "$XMIT_KEY" || { echo "::error::Missing XMIT_KEY secret"; exit 1; }
+          target="${SITE_URL#https://}@$XMIT_TEAM"
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10s 8m npx --yes @xmit.co/xmit@0.5.2-0 "$target" _site; then
+              echo "Uploaded $SITE_URL to xmit" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
             fi
-            exit 1
-          fi
+            if (( attempt < 3 )); then sleep $((attempt * 15)); fi
+          done
+          echo "::error::Deployment failed after three attempts"
+          exit 1
 
-          echo "::notice::Netlify deploy hook accepted the deployment request."
-          if [ -s /tmp/netlify-deploy-response.txt ]; then
-            echo "Response body:"
-            cat /tmp/netlify-deploy-response.txt
-          fi
-
-      - name: Write deploy summary
-        if: success()
-        run: |
-          {
-            echo "### Deploy queued"
-            echo ""
-            echo "- Repository: \`adamdjbrett/input.relcfp.com\`"
-            echo "- Triggered: \`$(date -u +'%Y-%m-%dT%H:%M:%SZ')\`"
-            echo "- Result: Netlify deploy hook accepted the request."
-          } >> "$GITHUB_STEP_SUMMARY"
+  verify:
+    name: Verify live site
+    needs: deploy
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.verify_only || (needs.deploy.result == 'success' && vars.XMIT_TEAM != '' && vars.XMIT_STAGING != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash .github/check-live.sh
