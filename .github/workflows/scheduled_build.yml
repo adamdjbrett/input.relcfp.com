@@ -20,6 +20,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  refresh-netlify:
+    if: github.event_name == 'schedule' && vars.XMIT_STAGING == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Refresh the current Netlify site until cutover
+        env:
+          BUILD_HOOK: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$BUILD_HOOK"
+          curl --fail --silent --show-error --max-time 60 --request POST --output /dev/null "$BUILD_HOOK"
+
   deploy:
     if: github.ref == 'refs/heads/main' && !inputs.verify_only
     runs-on: ubuntu-latest
@@ -45,6 +57,12 @@ jobs:
       - name: Prepare and verify upload
         run: |
           test -s _site/index.html
+          python3 - <<'PYTHON'
+          from xml.etree import ElementTree
+          feed = ElementTree.parse("_site/feed.xml")
+          if not feed.findall("{http://www.w3.org/2005/Atom}entry"):
+              raise SystemExit("No Atom entries generated")
+          PYTHON
           printf '%s\n' "$GITHUB_SHA" > _site/xmit-release.txt
           grep -Fq "$SITE_URL" _site/index.html
           rm -f _site/{CNAME,_headers,_redirects}
