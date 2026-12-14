@@ -1,5 +1,5 @@
 # Input feeds for [Religion Call For Papers (relcfp)](https://relcfp.com)
-[![Update site](https://github.com/adamdjbrett/input.relcfp.com/actions/workflows/scheduled_build.yml/badge.svg)](https://github.com/adamdjbrett/input.relcfp.com/actions/workflows/scheduled_build.yml)[![Netlify Status](https://api.netlify.com/api/v1/badges/a04604de-f7c5-45c1-a879-90f96150c2c2/deploy-status)](https://app.netlify.com/sites/input-relcfp/deploys)
+[![Deploy to xmit](https://github.com/adamdjbrett/input.relcfp.com/actions/workflows/scheduled_build.yml/badge.svg?branch=main)](https://github.com/adamdjbrett/input.relcfp.com/actions/workflows/scheduled_build.yml)[![Netlify Status](https://api.netlify.com/api/v1/badges/a04604de-f7c5-45c1-a879-90f96150c2c2/deploy-status)](https://app.netlify.com/sites/input-relcfp/deploys)
 
 * * * 
 
@@ -75,3 +75,5 @@ Contributions of the following kind are welcome:
 - feature suggestions / improvements of existing features
 
 Before contributing be sure to read [Code of Conduct](./CODE_OF_CONDUCT.md).
+
+Thanks to [xmit.co](https://xmit.co) for hosting.
