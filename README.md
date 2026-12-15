@@ -63,9 +63,6 @@ The aggregator uses [eleventy-fetch](https://www.11ty.dev/docs/plugins/fetch/) p
 ### Feed endpoints
 
 - Primary public feed: `https://input.relcfp.com/feed.xml`
-- Server-to-server fallback feed: `https://input-relcfp.netlify.app/feed.xml`
-
-The Netlify default-domain feed is kept as a stable machine-readable fallback in case the custom domain edge returns `403` to automated clients such as GitHub Actions.
 
 ### Contributions
 
