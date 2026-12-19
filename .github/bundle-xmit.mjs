@@ -1,0 +1,31 @@
+// Xmit upload only. Warm HTTP/3 navigation in WebKit can commit empty
+// documents on short compressed responses (relcfp Actions run 50447660504).
+// Deliver the current theme and SVG icon in the initial HTML. Remove this
+// build step once unbundled pages work on that connection.
+import { readFileSync, writeFileSync, globSync } from 'node:fs';
+
+const css = readFileSync('_site/css/style.css', 'utf8').replace(/^\uFEFF/, '');
+const js = readFileSync('_site/js/scripts.js', 'utf8');
+const icon = readFileSync('_site/favicon.svg').toString('base64');
+if (/<\/style/i.test(css) || /<\/script/i.test(js)) {
+  throw new Error('Theme assets cannot be safely included in HTML');
+}
+const stylesheet = /<link rel="stylesheet" href="\/css\/style\.css(?:\?[^"]*)?">/;
+const script = /<script src="\/js\/scripts\.js(?:\?[^"]*)?"><\/script>/;
+const favicon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">';
+let count = 0;
+for (const path of globSync('_site/**/*.html')) {
+  const html = readFileSync(path, 'utf8');
+  if (!html.includes('href="/css/style.css')) continue;
+  if (!stylesheet.test(html) || !script.test(html) || !html.includes(favicon)) {
+    throw new Error('Check updated theme markup in ' + path);
+  }
+  const bundled = html
+    .replace(stylesheet, () => '<style>' + css + '</style>')
+    .replace(script, () => '<script>' + js + '\n</script>')
+    .replace(favicon, () => '<link rel="icon" href="data:image/svg+xml;base64,' + icon + '" type="image/svg+xml">');
+  writeFileSync(path, bundled);
+  count++;
+}
+if (!count) throw new Error('No themed pages found');
+console.log('Bundled existing theme assets for Xmit in %d documents', count);
