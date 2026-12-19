@@ -9,3 +9,14 @@ permanent = false
 from = "^/\\.well-known/webfinger.*$"
 to = "https://fed.brid.gy/.well-known/webfinger"
 permanent = false
+
+# Keep the Atom feed in the browser's XML viewer without an XSL transform.
+[[headers]]
+on = "^/feed[.]xml$"
+name = "Content-Type"
+value = "application/xml; charset=utf-8"
+
+[[headers]]
+on = "^/feed[.]xml$"
+name = "Content-Disposition"
+value = "inline"

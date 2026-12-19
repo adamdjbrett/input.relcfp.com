@@ -6,6 +6,8 @@ const XML_MINIFIER_OPTIONS = {
 };
 
 module.exports = async (content, outputPath) => {
+  // Keep the public Atom document legible when opened directly.
+  if (outputPath && /(?:^|[\\/])feed\.xml$/.test(outputPath)) return content;
   const { minify } = await minifyXML;
   if (outputPath && outputPath.endsWith(".xml")) {
     return minify(content, XML_MINIFIER_OPTIONS);

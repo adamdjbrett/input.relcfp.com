@@ -4,26 +4,24 @@ eleventyExcludeFromCollections: true
 ---
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-<title>{{ siteConfig.title }}</title>
-<link href="{{ '/feed.xml' | alwaysProductionUrl }}" rel="self" />
-<link href="{{ '/' | alwaysProductionUrl }}" rel="alternate" />
-<updated>{{ articles[0].published }}</updated>
-<author>
-  <name>{{ siteConfig.author }}</name>
-  <uri>{{ '/' | alwaysProductionUrl }}</uri>
-</author>
-<id>{{ '/' | alwaysProductionUrl }}</id>
-{%- for item in articles -%}
-<entry>
-<title>{{ item.title }}</title>
-<link href="{{ item.url }}" />
-<author>
-  <name>{{ item.name }}</name>
-  <uri>{{ item.siteUrl }}</uri>
-</author>
-<updated>{{ item.published }}</updated>
-<id>{{ item.url }}</id>
-<content type="html">{{ item.description }}</content>
-</entry>
-{%- endfor -%}
-</feed>
+  <title>{{ siteConfig.title | escape }}</title>
+  <link href="{{ '/feed.xml' | alwaysProductionUrl | escape }}" rel="self" type="application/atom+xml" />
+  <link href="{{ '/' | alwaysProductionUrl | escape }}" rel="alternate" />
+  <updated>{{ articles[0].published | escape }}</updated>
+  <author>
+    <name>{{ siteConfig.author | escape }}</name>
+    <uri>{{ '/' | alwaysProductionUrl | escape }}</uri>
+  </author>
+  <id>{{ '/' | alwaysProductionUrl | escape }}</id>
+{% for item in articles %}  <entry>
+    <title>{{ item.title | escape }}</title>
+    <link href="{{ item.url | escape }}" />
+    <author>
+      <name>{{ item.name | escape }}</name>
+      <uri>{{ item.siteUrl | escape }}</uri>
+    </author>
+    <updated>{{ item.published | escape }}</updated>
+    <id>{{ item.url | escape }}</id>
+    <content type="html">{{ item.description | escape }}</content>
+  </entry>
+{% endfor %}</feed>
